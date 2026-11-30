@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.6-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.8-stg · 30-11-2026';
+const APP_VER='5.9-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1306,7 +1306,7 @@ function aiSetup(){
  const b=document.getElementById('aiBody');if(!b)return;
  if(document.getElementById('aiSetCard'))return;
  const d=document.createElement('div');d.className='ai-set';d.id='aiSetCard';
- d.innerHTML=`<b>إعداد المساعد</b><div class="mut" style="margin-top:4px">الصق مفتاح Google AI Studio هنا مرة واحدة (بيبدأ بـ AIza). المفتاح بيتخزن على السيرفر ومحدش يقدر يقراه من المتصفح.</div><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." dir="ltr"><button class="btn sm" id="aiKeyBtn" onclick="aiSaveKey()">حفظ المفتاح</button><div id="aiKeyMsg" class="mut" style="margin-top:6px"></div><div class="mut" style="margin-top:4px;font-size:12px">لو الزرار مش بيحفظ خالص: <a href="javascript:aiFresh()" style="color:#b45309">اضغط هنا لتحديث الصفحة</a> وبعدها كرر الخطوة.</div>`;
+ d.innerHTML=`<b>إعداد المساعد</b><div class="mut" style="margin-top:4px">الصق مفتاح Google AI Studio هنا مرة واحدة (بيبدأ بـ AIza أو AQ.). المفتاح بيتخزن على السيرفر ومحدش يقدر يقراه من المتصفح.</div><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza... أو AQ..." dir="ltr"><button class="btn sm" id="aiKeyBtn" onclick="aiSaveKey()">حفظ المفتاح</button><div id="aiKeyMsg" class="mut" style="margin-top:6px"></div><div class="mut" style="margin-top:4px;font-size:12px">لو الزرار مش بيحفظ خالص: <a href="javascript:aiFresh()" style="color:#b45309">اضغط هنا لتحديث الصفحة</a> وبعدها كرر الخطوة.</div>`;
  b.appendChild(d);b.scrollTop=b.scrollHeight;
 }
 function aiFresh(){
@@ -1320,7 +1320,7 @@ async function aiSaveKey(){
  if(!el)return;
  const v=(el.value||'').trim();
  if(!v){say('الصق المفتاح الأول في الخانة اللي فوق.');try{el.focus()}catch(e){};return}
- if(!/^AIza[0-9A-Za-z_\-]{20,}$/.test(v)){say('شكل المفتاح مش مظبوط — لازم يبدأ بـ AIza وطوله حوالي 39 حرف. انسخه كله من AI Studio وجرب تاني.');try{el.select()}catch(e){};return}
+ if(!/^(AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_\-\.]{20,})$/.test(v)||v.length<30||/\s/.test(v)){say('شكل المفتاح مش مظبوط — لازم يبدأ بـ AIza أو AQ. ويكون طويل ومن غير مسافات. انسخه كله من AI Studio وجرب تاني.');try{el.select()}catch(e){};return}
  if(btn){btn.disabled=true;btn.textContent='بيتحفظ…'}
  say('بيتحفظ…',true);
  let r=null,thrown=null;
