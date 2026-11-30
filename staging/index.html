@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.6-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='6.0-stg · 30-11-2026';
+const APP_VER='6.1-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1270,6 +1270,11 @@ async function aiSend(){
  const q=(el.value||'').trim();if(!q||window._ai.busy)return;
  el.value='';aiSay(q,'u');
  await aiLoad();
+ if(ME.role==='employee'&&aiIsReqIntent(q)){
+  window._ai.busy=true;
+  try{await aiDraft(q)}catch(e){console.error('[assistant] draft',e);aiSay(AI_FAIL)}
+  window._ai.busy=false;return;
+ }
  const loc=aiLocal(q);
  if(loc){setTimeout(()=>aiSay(loc),200);return}
  window._ai.busy=true;
@@ -1297,12 +1302,86 @@ async function aiRemote(q){
   if(v.status==='waiting'&&n<18){setTimeout(poll,1300);return}
   window._ai.typing=false;
   if(v.dbg)console.warn('[assistant] model',v.dbg);
-  if(v.status==='done')aiSay(v.text);
-  else aiSay(v.text||'معلش، مقدرتش أرد دلوقتي. جرّب تسألني عن حالة طلباتك.');
+  if(v.status==='done'){window._ai.att=0;aiSay(v.text);return}
+  const dbg=String(v.dbg||'');
+  if((window._ai.att||0)<2&&/503|UNAVAILABLE|Timeout|timeout|DNS/.test(dbg)){
+   window._ai.att=(window._ai.att||0)+1;
+   setTimeout(()=>{aiRemote(q)},1600);
+   return;
+  }
+  window._ai.att=0;
+  aiSay(v.text||'معلش، مقدرتش أرد دلوقتي. جرّب تسألني عن حالة طلباتك.');
  };
  setTimeout(poll,1200);
 }
 
+function aiIsReqIntent(q){
+ const s=String(q||'').trim();
+ if(/^(ازاي|إزاي|كيف|فين|امتى|إمتى|ليه|هل|ايه معنى|إيه معنى)/.test(s))return false;
+ if(/(حالة|الناقص|مقفول|معتمد|مرتجع|مرفوض|كام طلب)/.test(s))return false;
+ return /(تسوية|صيانة|فاتورة|عطل|تسريب|استرداد|مستحقات|مبلغ|جنيه|أقدم طلب|عايز أقدم|محتاج أقدم|مصروف)/.test(s);
+}
+async function aiDraft(q){
+ aiSay('ثانية أجهّز الطلب…');
+ let r=null;
+ try{r=await sb.rpc('ai_draft_start',{p_code:ME.code,p_token:window._pin,p_text:q})}catch(e){console.error('[assistant] draft_start',e)}
+ const d=(r&&r.data)||{};
+ if(d.status==='no_key'){aiSay('محتاجة مفتاح الموديل الأول من ⚙️ فوق.');return}
+ if(d.status!=='pending'||!d.id){aiSay('معلش، مقدرتش أجهز الطلب. جرّب تكتبه تاني.');return}
+ window._ai.typing=true;aiRender();
+ for(let i=0;i<20;i++){
+  await new Promise(z=>setTimeout(z,1300));
+  let rr=null;
+  try{rr=await sb.rpc('ai_draft',{p_code:ME.code,p_token:window._pin,p_id:d.id})}catch(e){console.error('[assistant] draft',e)}
+  const v=(rr&&rr.data)||{};
+  if(v.status==='waiting')continue;
+  window._ai.typing=false;aiRender();
+  if(v.dbg)console.warn('[assistant] draft model',v.dbg);
+  if(v.status!=='ok'||!v.draft){aiSay('مقدرتش أفهم الطلب ده — قوله لي تاني بجملة أوضح، واذكر المبلغ وطريقة القبض.');return}
+  aiDraftCard(v.draft);return;
+ }
+ window._ai.typing=false;aiRender();
+ aiSay('خد وقت أكتر من المتوقع — جرّب تاني.');
+}
+function aiDraftCard(dr){
+ const b=document.getElementById('aiBody');if(!b)return;
+ window._ai.draft=dr;
+ const kind=dr.kind==='settlement'?'تسوية مستحقات':(dr.kind==='maintenance'?'إخطار صيانة':null);
+ const pm={wallet:'محفظة',instapay:'انستاباي',bank:'تحويل بنكي',cash:'كاش بيد'}[dr.payout_method]||null;
+ const miss=[];
+ if(!kind)miss.push('النوع: تسوية ولا صيانة');
+ if(dr.amount===null||dr.amount===undefined||dr.amount==='')miss.push('المبلغ');
+ if(dr.kind==='settlement'&&!pm)miss.push('طريقة القبض');
+ const el=document.createElement('div');el.className='ai-set';
+ el.innerHTML='<b>ملخص الطلب</b><div style="margin-top:6px;line-height:1.8">'
+  +(kind?'<div>النوع: <b>'+kind+'</b></div>':'')
+  +(dr.amount?'<div>المبلغ: <b>'+Number(dr.amount).toLocaleString('ar-EG')+' ج.م</b></div>':'')
+  +(dr.details?'<div>البيان: '+esc(dr.details)+'</div>':'')
+  +(pm?'<div>القبض: <b>'+pm+(dr.payout_account?' — '+esc(dr.payout_account):'')+'</b></div>':'')
+  +(dr.date?'<div>التاريخ: '+esc(dr.date)+'</div>':'')
+  +'</div>'
+  +(miss.length?'<div style="margin-top:6px;color:#b42318;font-size:13px">ناقص: '+miss.join('، ')+'</div>':'')
+  +(kind?'<button class="btn sm" style="margin-top:8px" onclick="aiOpenDraft()">افتح الطلب معبّى</button>':'')
+  +'<div class="mut" style="margin-top:6px;font-size:12px">مفيش إرسال تلقائي — انت اللي بتدوس «إرسال» جوه الطلب.</div>';
+ b.appendChild(el);b.scrollTop=b.scrollHeight;
+ if(!kind)aiSay('ده تسوية مستحقات ولا إخطار صيانة؟');
+ else if(miss.length)aiSay('ناقص: '+miss.join('، ')+'. قولّي وأنا أكمّله.');
+}
+function aiOpenDraft(){
+ const dr=window._ai.draft;
+ if(!dr||!dr.kind){aiSay('محتاجة أعرف النوع الأول: تسوية ولا صيانة؟');return}
+ try{aiHide()}catch(e){}
+ renderForm(dr.kind==='maintenance'?'maintenance':'settlement');
+ setTimeout(()=>{
+  try{
+   if(dr.amount&&$('f_amount'))$('f_amount').value=dr.amount;
+   if(dr.details&&$('f_details'))$('f_details').value=dr.details;
+   if(dr.payout_method&&$('f_pm')){$('f_pm').value=dr.payout_method;pmChange();}
+   if(dr.payout_account&&$('f_pa'))$('f_pa').value=dr.payout_account;
+   window.scrollTo(0,0);
+  }catch(e){console.error('[assistant] fill',e)}
+ },200);
+}
 function aiSetup(){
  const b=document.getElementById('aiBody');if(!b)return;
  if(document.getElementById('aiSetCard'))return;
