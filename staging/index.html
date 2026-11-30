@@ -95,10 +95,10 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
     <div><h1>BGC-HUB</h1><small>بوابة الشركة — نسخة تجريبية</small></div>
   </div>
   <div id="app"></div>
-  <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 4.9-stg · 27-11-2026</div>
+  <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.3-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.2-stg · 30-11-2026';
+const APP_VER='5.3-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1123,7 +1123,7 @@ function aiMount(){
  aiCss();
  const fab=document.createElement('button');fab.id='aiFab';fab.title=AI_NAME_AR;
  fab.innerHTML='<span>merna-ai</span>';
- fab.onclick=aiOpen;document.body.appendChild(fab);
+ fab.onclick=aiOpen;document.body.appendChild(fab);fab.style.display='flex';
  const canSetup=(ME.role==='aa'||ME.role==='fa');
  const p=document.createElement('div');p.id='aiPanel';
  p.innerHTML=`<div id="aiHead"><div style="flex:1"><div class="nm">${AI_NAME_AR}</div><div class="sub">مساعدة النظام · BGC-HUB</div></div>${canSetup?'<button title="إعداد المساعد" onclick="aiSetup()">⚙️</button>':''}<button title="إغلاق" onclick="aiClose()">✕</button></div>
