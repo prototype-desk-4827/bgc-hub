@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.6-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.7-stg · 30-11-2026';
+const APP_VER='5.8-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1055,13 +1055,18 @@ document.addEventListener('input',e=>{if(e.target.id==='pin')window._pin=e.targe
  try{
   const t=await (await fetch('index.html?chk='+Date.now(),{cache:'no-store'})).text();
   const m=t.match(/const APP_VER='([^']+)'/);
-  if(m&&m[1]!==APP_VER){
-   const b=document.createElement('div');
-   b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;text-align:center;padding:12px;font-weight:700;font-size:15px';
-   b.textContent='يوجد إصدار أحدث من التطبيق — اضغط هنا للتحديث';
-   b.onclick=async()=>{try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.update()))}catch(e){}location.replace(location.pathname+'?v='+Date.now())};
-   document.body.appendChild(b);
+  if(!m||m[1]===APP_VER)return;
+  try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(x=>x.unregister()))}catch(e){}
+  if(!sessionStorage.getItem('bgc_upd')){
+   sessionStorage.setItem('bgc_upd','1');
+   location.replace(location.pathname+'?v='+Date.now());
+   return;
   }
+  const b=document.createElement('div');
+  b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;text-align:center;padding:12px;font-weight:700;font-size:15px';
+  b.textContent='النسخة اللي عندك قديمة — اضغط هنا للتحديث';
+  b.onclick=async()=>{try{const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)));const rs=await navigator.serviceWorker.getRegistrations();await Promise.all(rs.map(x=>x.unregister()))}catch(e){}location.replace(location.pathname+'?v='+Date.now())};
+  document.body.appendChild(b);
  }catch(e){}
 })();
 (async function boot(){
