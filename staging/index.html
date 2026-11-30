@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.6-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.9-stg · 30-11-2026';
+const APP_VER='6.0-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1296,6 +1296,7 @@ async function aiRemote(q){
   const v=(rr&&rr.data)||{};
   if(v.status==='waiting'&&n<18){setTimeout(poll,1300);return}
   window._ai.typing=false;
+  if(v.dbg)console.warn('[assistant] model',v.dbg);
   if(v.status==='done')aiSay(v.text);
   else aiSay(v.text||'معلش، مقدرتش أرد دلوقتي. جرّب تسألني عن حالة طلباتك.');
  };
@@ -1338,12 +1339,24 @@ async function aiSaveKey(){
  if(btn){btn.textContent='اتحفظ ✓';btn.disabled=true;btn.style.background='#1a7f37';btn.style.color='#fff'}
  window._ai.hasKey=true;
  say('اتحفظ المفتاح ✓ — المساعد جاهز. اقفل الإعدادات واسأله أي حاجة.',true);
- aiSay('تم حفظ المفتاح ✓ اسألني أي حاجة عن طلباتك.');
+ aiSay('اتحفظ المفتاح ✓ — بتأكد منه عند جوجل دلوقتي…');
  try{
-  const ks=await sb.rpc('ai_key_status',{p_code:ME.code,p_token:window._pin});
-  const d=ks&&ks.data;
-  if(d&&d.has_key===false)say('السيرفر لسه مش شايف المفتاح — اضغط تحديث الصفحة وجرب تحفظه تاني.',false);
- }catch(e){console.error('[assistant] ai_key_status',e)}
+  const ds=await sb.rpc('ai_diag_start',{p_code:ME.code,p_token:window._pin});
+  const did=(ds&&ds.data&&ds.data.id)||null;
+  let out=null;
+  if(did){
+   for(let i=0;i<8;i++){
+    await new Promise(r=>setTimeout(r,900));
+    const dr=await sb.rpc('ai_diag',{p_code:ME.code,p_token:window._pin,p_id:did});
+    const dd=(dr&&dr.data)||{};
+    if(dd.status==='waiting')continue;
+    out=dd;break;
+   }
+  }
+  if(out&&out.status==='ok'){aiSay('المفتاح شغال ✓ والموديل اتظبط لوحده ('+out.model+'). اسألني أي حاجة عن طلباتك.');}
+  else if(out&&out.status==='bad'){console.warn('[assistant] key check',out.code,out.dbg);aiSay('جوجل رفضت المفتاح ده. اتأكد إنك نسخته كله من AI Studio وإن Gemini API مفعّل في المشروع، وبعدها الصقه تاني.');}
+  else {console.warn('[assistant] key check',out);aiSay('اتحفظ المفتاح، بس لسه ما اتأكدتش إنه شغال — اسألني سؤال حر وأنا هقولك.');}
+ }catch(e){console.error('[assistant] key diag',e)}
 }
 
 </script>
