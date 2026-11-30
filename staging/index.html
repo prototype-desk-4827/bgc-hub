@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 4.9-stg · 27-11-2026</div>
 </div>
 <script>
-const APP_VER='4.9-stg · 27-11-2026';
+const APP_VER='5.0-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -194,7 +194,7 @@ async function doLogin(){
  try{localStorage.setItem(CRED_KEY,JSON.stringify({c:c,p:ME.token,r:ME.role,t:Date.now()}))}catch(e){}
  renderHome();
 }
-function logout(){try{if(ME&&window._pin)sb0.rpc('staff_logout',{p_code:ME.code,p_token:window._pin}).then(()=>{});}catch(e){}try{if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s)sb.rpc('push_unsubscribe',{p_endpoint:s.endpoint})}).catch(()=>{})}catch(e){}ME=null;window._pin=null;try{localStorage.removeItem(CRED_KEY)}catch(e){}renderLogin()}
+function logout(){try{if(ME&&window._pin)sb0.rpc('staff_logout',{p_code:ME.code,p_token:window._pin}).then(()=>{});}catch(e){}try{if('serviceWorker' in navigator)navigator.serviceWorker.ready.then(r=>r.pushManager.getSubscription()).then(s=>{if(s)sb.rpc('push_unsubscribe',{p_endpoint:s.endpoint})}).catch(()=>{})}catch(e){}ME=null;window._pin=null;try{localStorage.removeItem(CRED_KEY)}catch(e){}renderLogin();aiHide()}
 
 // ---------- HOME (4 sections, role visibility) ----------
 async function alertCounts(){
@@ -226,6 +226,7 @@ async function renderHome(){
  <p class="mut" style="margin-top:10px;font-size:12px"><span style="color:#d97706;font-weight:700">● برتقالي</span> = بانتظار قرارك &nbsp; <span style="color:var(--accent);font-weight:700">● أحمر</span> = تنبيهات جديدة غير مقروءة</p>
  <p class="mut" style="margin-top:10px">أي صرف لازم يسبقه إخطار من هنا بكل التفاصيل والمستندات الخاصة بالحالة.</p>`;
  pushInit();
+ aiMount();
 }
 function _b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))}
 async function pushSubscribe(){
@@ -1077,6 +1078,207 @@ document.addEventListener('input',e=>{if(e.target.id==='pin')window._pin=e.targe
  }catch(e){}
  renderLogin();
 })();
+
+/* ================= المساعد الذكي جوه التطبيق =================
+   الاسم متغير من مكان واحد: AI_NAME (إنجليزي) و AI_NAME_AR (عربي).
+   كل الردود من بيانات الشخص نفسه بس، والمفتاح بيتخزن على السيرفر. */
+const AI_NAME='Merna', AI_NAME_AR='ميرنا';
+window._ai={msgs:[],data:null,hasKey:null,busy:false,typing:false};
+
+function aiCss(){
+ if(document.getElementById('aiCss'))return;
+ const s=document.createElement('style');s.id='aiCss';
+ s.textContent=`
+ #aiFab{position:fixed;inset-inline-start:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9000;width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;border:0;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;display:none;align-items:center;justify-content:center}
+ #aiFab .lbl{position:absolute;bottom:-16px;font-size:10px;font-weight:800;color:#444;background:#fff;border-radius:8px;padding:1px 6px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+ #aiPanel{position:fixed;inset:0;z-index:9500;background:#f5f5f5;display:none;flex-direction:column;max-width:520px;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.35)}
+ #aiHead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--accent);color:#fff;padding-top:calc(12px + env(safe-area-inset-top))}
+ #aiHead .nm{font-size:16px;font-weight:800;line-height:1.2}
+ #aiHead .sub{font-size:11px;opacity:.9}
+ #aiHead button{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 6px}
+ #aiBody{flex:1;overflow-y:auto;padding:14px;-webkit-overflow-scrolling:touch}
+ .ai-m{max-width:88%;padding:10px 12px;border-radius:14px;margin-bottom:8px;font-size:14px;line-height:1.7;white-space:pre-wrap;word-break:break-word;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+ .ai-a{background:#fff;border:1px solid #e3e3e3;border-start-start-radius:4px}
+ .ai-u{background:var(--accent);color:#fff;margin-inline-start:auto;border-start-end-radius:4px}
+ .ai-t{background:#fff;border:1px dashed #d6d6d6;color:#666;width:auto;display:inline-block}
+ #aiChips{display:flex;gap:8px;overflow-x:auto;padding:8px 12px;background:#fff;border-top:1px solid #eee}
+ #aiChips::-webkit-scrollbar{display:none}
+ .ai-chip{white-space:nowrap;background:#f2f2f2;border:1px solid #e3e3e3;border-radius:999px;padding:8px 12px;font-size:13px;font-weight:700;color:#141414;cursor:pointer}
+ #aiInputRow{display:flex;gap:8px;padding:10px 12px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #eee;align-items:center}
+ #aiQ{flex:1;margin:0;font-size:15px}
+ #aiSendBtn{width:auto;padding:11px 16px;flex:none}
+ .ai-set{background:#fff;border:1px solid #e3e3e3;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:13px;line-height:1.7}
+ .ai-set input{margin:8px 0}`;
+ document.head.appendChild(s);
+}
+
+function aiMount(){
+ if(typeof ME==='undefined'||!ME)return;
+ if(document.getElementById('aiFab')){document.getElementById('aiFab').style.display='flex';return}
+ aiCss();
+ const fab=document.createElement('button');fab.id='aiFab';fab.title=AI_NAME_AR;
+ fab.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>';
+ fab.onclick=aiOpen;document.body.appendChild(fab);
+ const canSetup=(ME.role==='aa'||ME.role==='fa');
+ const p=document.createElement('div');p.id='aiPanel';
+ p.innerHTML=`<div id="aiHead"><div style="flex:1"><div class="nm">${AI_NAME_AR}</div><div class="sub">مساعدة النظام · BGC-HUB</div></div>${canSetup?'<button title="إعداد المساعد" onclick="aiSetup()">⚙️</button>':''}<button title="إغلاق" onclick="aiClose()">✕</button></div>
+ <div id="aiBody"></div><div id="aiChips"></div>
+ <div id="aiInputRow"><input id="aiQ" placeholder="اكتب سؤالك…" autocomplete="off" enterkeyhint="send"><button class="btn" id="aiSendBtn" onclick="aiSend()">إرسال</button></div>`;
+ document.body.appendChild(p);
+ const q=document.getElementById('aiQ');
+ if(q)q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();aiSend()}});
+}
+function aiHide(){const f=document.getElementById('aiFab');if(f)f.style.display='none';const p=document.getElementById('aiPanel');if(p)p.style.display='none'}
+function aiClose(){const p=document.getElementById('aiPanel');if(p)p.style.display='none'}
+
+function aiSt(s){return {pending:'قيد المراجعة',approved:'معتمد',paid:'مدفوع',rejected:'مرفوض',returned:'مرجّع للاستكمال',closed:'مقفول',awaiting_fa:'عند المالية'}[s]||s||''}
+
+function aiRender(){
+ const b=document.getElementById('aiBody');if(!b)return;
+ b.innerHTML=window._ai.msgs.map(m=>`<div class="ai-m ${m.w==='u'?'ai-u':'ai-a'}">${esc(m.t)}</div>`).join('')
+  +(window._ai.typing?'<div class="ai-m ai-a ai-t">بتكتب…</div>':'');
+ b.scrollTop=b.scrollHeight;
+}
+function aiSay(t,w){window._ai.msgs.push({t:String(t||''),w:w||'a'});aiRender()}
+
+function aiChips(){
+ const c=document.getElementById('aiChips');if(!c)return;
+ let list=[];
+ if(ME.role==='employee')list=['حالة طلبي','إيه الناقص في طلبي؟','هقبض امتى؟','إزاي أرفع طلب صح؟'];
+ else if(ME.role==='aa')list=['الطلبات المستنية','إيه الناقص في الطلبات؟','إزاي أبعت الشيت للمالية؟','حالة طلباتي'];
+ else list=['الدفعات المستنية','إيه معنى الفرق؟','حالة طلباتي'];
+ c.innerHTML=list.map(x=>`<div class="ai-chip" onclick="aiAsk('${x}')">${x}</div>`).join('');
+}
+function aiAsk(q){const el=document.getElementById('aiQ');if(el)el.value=q;aiSend()}
+
+async function aiOpen(){
+ const p=document.getElementById('aiPanel');if(!p)return;
+ p.style.display='flex';
+ if(!window._ai.msgs.length){
+  aiSay(`أهلاً ${ME.name}! أنا ${AI_NAME_AR}، مساعدة النظام جوه BGC-HUB. أقدر أوريك حالة طلباتك وإيه الناقص فيها، أو أشرحلك خطوة أي حاجة في التطبيق.`);
+ }
+ aiChips();aiRender();
+ aiLoad();
+}
+
+async function aiLoad(){
+ if(window._ai.data)return;
+ try{
+  const ac=await sb.rpc('my_activity',{p_code:ME.code,p_pin:window._pin});
+  window._ai.data=(ac&&ac.data)||{};
+  if(ME.role==='aa'){const q=await sb.rpc('aa_queue',{p_code:ME.code,p_pin:window._pin});window._ai.data.queue=((q&&q.data&&q.data.queue)||[])}
+  if(ME.role==='fa'){const q=await sb.rpc('fa_queue',{p_code:ME.code,p_pin:window._pin});window._ai.data.queue=((q&&q.data&&q.data.queue)||[])}
+ }catch(e){window._ai.data=window._ai.data||{}}
+ try{const k=await sb.rpc('ai_key_status',{p_code:ME.code,p_pin:window._pin});if(k&&k.data)window._ai.hasKey=!!k.data.has_key}catch(e){}
+}
+
+/* ردود فورية من بيانات الشخص نفسه (بدون موديل) */
+function aiLocal(q){
+ const t=String(q||'');
+ const D=window._ai.data||{};const reqs=D.requests||[];
+ const has=(...w)=>w.some(x=>t.includes(x));
+ if(has('انتي مين','مين انتي','مين حضرتك','اسمك','تعريف')){
+  return `أنا ${AI_NAME_AR}، مساعدة النظام جوه BGC-HUB. بشوفلك حالة طلباتك وإيه الناقص فيها، وبساعد الشئون الإدارية في المراجعة.`;
+ }
+ if(ME.role==='aa'){
+  if(has('مستني','مستنية','انتظار','الوارد','الطلبات المستنية','مراجعة')){
+   const qq=D.queue||[];
+   return qq.length?`عندك ${qq.length} طلب مستني المراجعة: `+qq.slice(0,5).map(r=>'#'+(r.req_no||'—')).join('، '):'مفيش طلبات مستنية المراجعة دلوقتي.';
+  }
+  if(has('ناقص','مرفق','استكمال')){
+   const qq=(D.queue||[]).filter(r=>!(r.attachments&&r.attachments.length));
+   return qq.length?`${qq.length} طلب من غير مرفق: `+qq.slice(0,5).map(r=>'#'+(r.req_no||'—')).join('، ')+' — دول بيتفلجّوا أحمر عندك.':'كل الطلبات المستنية معاها مرفقات.';
+  }
+  if(has('الشيت','المالية','ابعت','أبعت')){
+   return 'لما تخلّصي مراجعة وصرف الطلبات: من «الشؤون الإدارية» ← «الطلبات المقفولة» ← الزرار الأحمر «تحويل للشئون المالية للمراجعة». الشيت بيتبعت بالإكسل والـPDF، والمجموع لازم يطابق قيمة السلفة.';
+  }
+ }
+ if(ME.role==='fa'){
+  if(has('مستني','مستنية','دفعات','وارد','مراجعة')){
+   const qq=D.queue||[];
+   return qq.length?`عندك ${qq.length} دفعة مستنية مراجعة المالية.`:'مفيش دفعات مستنية مراجعة دلوقتي.';
+  }
+  if(has('فرق','الفرق','السلفة')){
+   return 'الفرق = إجمالي اللي اتصرف ناقص قيمة السلفة. لو صفر، الزرار «اعتماد الصرف» بيفتح؛ لو فيه فرق، بترجعيها «إعادة المراجعة» بسبب مكتوب.';
+  }
+ }
+ if(ME.role==='employee'){
+  if(has('حالة','طلبي','طلباتي','فين طلبي','اتعتمد','وصل')){
+   if(!reqs.length)return 'مفيش طلبات مسجّلة باسمك لحد الآن.';
+   return reqs.slice(0,4).map(r=>`#${r.req_no||'—'} · ${r.category||r.kind||''} · ${r.amount||0} ج · ${aiSt(r.status)}${r.return_reason?' — '+r.return_reason:''}`).join('\n');
+  }
+  if(has('ناقص','مرفق','استكمال','مرجع')){
+   const miss=reqs.filter(r=>!(r.attachments&&r.attachments.length)||r.status==='returned');
+   if(!miss.length)return 'مفيش حاجة ناقصة في طلباتك دلوقتي.';
+   return miss.slice(0,4).map(r=>`#${r.req_no||'—'}${r.status==='returned'?` — مرجّع: ${r.return_reason||'محتاج استكمال'}`:''}${!(r.attachments&&r.attachments.length)?' — مفيش مرفق للفاتورة':''}`).join('\n');
+  }
+  if(has('اقبض','هقبض','فلوس','استلم','صرف','اتصرف','امتى','إمتى')){
+   const paid=reqs.filter(r=>r.paid_amount);const appr=reqs.filter(r=>r.status==='approved'&&!r.paid_amount);
+   const out=[];
+   if(appr.length)out.push(`عندك ${appr.length} طلب معتمد ومستني التحويل (${appr.slice(0,4).map(r=>'#'+(r.req_no||'—')).join('، ')}). ميرنا في الشئون الإدارية هي اللي بتحوّل المبلغ، ومفيش تاريخ مكتوب في النظام.`);
+   if(paid.length)out.push('اتصرف لك: '+paid.slice(0,3).map(r=>`#${r.req_no||'—'} — ${r.paid_amount} ج${r.paid_date?' بتاريخ '+new Date(r.paid_date).toLocaleDateString('ar-EG'):''}`).join(' · '));
+   if(!out.length)out.push('مفيش مبالغ مصروفة أو معتمدة في حسابك دلوقتي.');
+   return out.join('\n');
+  }
+  if(has('ارفع','اقدم','أقدم','طلب جديد','ازاي','إزاي')){
+   return 'من الرئيسية: الإخطارات ← طلب جديد ← اختار النوع والتصنيف، اكتب المبلغ وطريقة القبض (محفظة/إنستاباي/بنك/كاش) ← صوّر الفاتورة كمرفق ← إرسال.\nالمرفق مهم: الطلب من غيره بيرجع للاستكمال.';
+  }
+ }
+ return null;
+}
+
+async function aiSend(){
+ const el=document.getElementById('aiQ');if(!el)return;
+ const q=(el.value||'').trim();if(!q||window._ai.busy)return;
+ el.value='';aiSay(q,'u');
+ await aiLoad();
+ const loc=aiLocal(q);
+ if(loc){setTimeout(()=>aiSay(loc),200);return}
+ window._ai.busy=true;
+ try{await aiRemote(q)}catch(e){aiSay('معلش، حصلت مشكلة. جرّب تاني.')}
+ window._ai.busy=false;
+}
+
+async function aiRemote(q){
+ const r=await sb.rpc('ai_ask',{p_code:ME.code,p_pin:window._pin,p_q:q});
+ if(r&&r.error){aiSay('معلش: '+errAr(r.error.message));return}
+ const d=(r&&r.data)||{};
+ if(d.status==='no_key'){
+  aiSay('لسه مش متفعّلة بالكامل (محتاجة مفتاح الموديل من ⚙️ فوق). بس أقدر أجاوبك عن حالة طلباتك وإيه الناقص فيها — اسألني كده.');
+  return;
+ }
+ if(d.status!=='pending'||!d.id){aiSay('معلش، مقدرتش أجاوب دلوقتي. جرّب تسألني عن حالة طلباتك.');return}
+ window._ai.typing=true;aiRender();
+ let n=0;
+ const poll=async()=>{
+  n++;
+  let rr;
+  try{rr=await sb.rpc('ai_reply',{p_code:ME.code,p_pin:window._pin,p_id:d.id})}catch(e){rr={error:{message:String(e&&e.message||e)}}}
+  if(rr&&rr.error){window._ai.typing=false;aiRender();aiSay('معلش: '+errAr(rr.error.message));return}
+  const v=(rr&&rr.data)||{};
+  if(v.status==='waiting'&&n<18){setTimeout(poll,1300);return}
+  window._ai.typing=false;
+  if(v.status==='done')aiSay(v.text);
+  else aiSay(v.text||'معلش، مقدرتش أرد دلوقتي. جرّب تسألني عن حالة طلباتك.');
+ };
+ setTimeout(poll,1200);
+}
+
+function aiSetup(){
+ const b=document.getElementById('aiBody');if(!b)return;
+ const d=document.createElement('div');d.className='ai-set';
+ d.innerHTML=`<b>إعداد المساعد</b><div class="mut" style="margin-top:4px">الصق مفتاح Google AI Studio هنا مرة واحدة. المفتاح بيتخزن على السيرفر ومحدش يقدر يقراه من المتصفح.</div><input id="aiKey" type="password" autocomplete="off" placeholder="AIza..."><button class="btn sm" onclick="aiSaveKey()">حفظ المفتاح</button>`;
+ b.appendChild(d);b.scrollTop=b.scrollHeight;
+}
+async function aiSaveKey(){
+ const el=document.getElementById('aiKey');if(!el)return;
+ const v=(el.value||'').trim();if(!v)return;el.value='';
+ const r=await sb.rpc('ai_set_key',{p_code:ME.code,p_pin:window._pin,p_key:v});
+ if(r&&r.error){aiSay('معلش: '+errAr(r.error.message));return}
+ window._ai.hasKey=true;
+ aiSay('تم حفظ المفتاح. اسألني أي حاجة.');
+}
+
 </script>
 </body>
   </html>
