@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 4.9-stg · 27-11-2026</div>
 </div>
 <script>
-const APP_VER='5.0-stg · 30-11-2026';
+const APP_VER='5.2-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1089,8 +1089,11 @@ function aiCss(){
  if(document.getElementById('aiCss'))return;
  const s=document.createElement('style');s.id='aiCss';
  s.textContent=`
- #aiFab{position:fixed;inset-inline-start:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9000;width:58px;height:58px;border-radius:50%;background:var(--accent);color:#fff;border:0;box-shadow:0 6px 18px rgba(0,0,0,.28);cursor:pointer;display:none;align-items:center;justify-content:center}
- #aiFab .lbl{position:absolute;bottom:-16px;font-size:10px;font-weight:800;color:#444;background:#fff;border-radius:8px;padding:1px 6px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+ #aiFab{position:fixed;inset-inline-start:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:9000;width:62px;height:62px;border-radius:50%;border:0;padding:0;background:#fff;cursor:pointer;display:none;align-items:center;justify-content:center;overflow:visible;box-shadow:0 4px 16px rgba(0,0,0,.22),0 0 16px rgba(0,122,255,.35)}
+ #aiFab::before{content:'';position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(from 0deg,#ff3b30,#ff9500,#ffcc00,#34c759,#00c7be,#007aff,#af52de,#ff2d55,#ff3b30);animation:aiSpin 5s linear infinite;z-index:0}
+ #aiFab::after{content:'';position:absolute;inset:2px;border-radius:50%;background:#fff;z-index:1}
+ #aiFab span{position:relative;z-index:2;font-size:9.5px;font-weight:800;letter-spacing:-.3px;color:#141414;line-height:1}
+ @keyframes aiSpin{to{transform:rotate(360deg)}}
  #aiPanel{position:fixed;inset:0;z-index:9500;background:#f5f5f5;display:none;flex-direction:column;max-width:520px;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.35)}
  #aiHead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--accent);color:#fff;padding-top:calc(12px + env(safe-area-inset-top))}
  #aiHead .nm{font-size:16px;font-weight:800;line-height:1.2}
@@ -1108,7 +1111,9 @@ function aiCss(){
  #aiQ{flex:1;margin:0;font-size:15px}
  #aiSendBtn{width:auto;padding:11px 16px;flex:none}
  .ai-set{background:#fff;border:1px solid #e3e3e3;border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:13px;line-height:1.7}
- .ai-set input{margin:8px 0}`;
+ .ai-set input{margin:8px 0}
+ .ai-ib{width:40px;height:40px;border-radius:50%;border:1px solid #e3e3e3;background:#fff;font-size:16px;flex:none;cursor:pointer;line-height:1}
+ .ai-ib.on{background:#e8f0fe;border-color:#007aff}`;
  document.head.appendChild(s);
 }
 
@@ -1117,13 +1122,13 @@ function aiMount(){
  if(document.getElementById('aiFab')){document.getElementById('aiFab').style.display='flex';return}
  aiCss();
  const fab=document.createElement('button');fab.id='aiFab';fab.title=AI_NAME_AR;
- fab.innerHTML='<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8z"/></svg>';
+ fab.innerHTML='<span>merna-ai</span>';
  fab.onclick=aiOpen;document.body.appendChild(fab);
  const canSetup=(ME.role==='aa'||ME.role==='fa');
  const p=document.createElement('div');p.id='aiPanel';
  p.innerHTML=`<div id="aiHead"><div style="flex:1"><div class="nm">${AI_NAME_AR}</div><div class="sub">مساعدة النظام · BGC-HUB</div></div>${canSetup?'<button title="إعداد المساعد" onclick="aiSetup()">⚙️</button>':''}<button title="إغلاق" onclick="aiClose()">✕</button></div>
  <div id="aiBody"></div><div id="aiChips"></div>
- <div id="aiInputRow"><input id="aiQ" placeholder="اكتب سؤالك…" autocomplete="off" enterkeyhint="send"><button class="btn" id="aiSendBtn" onclick="aiSend()">إرسال</button></div>`;
+ <div id="aiInputRow"><button class="ai-ib" id="aiMic" title="اتكلم" onclick="aiVoiceIn()">🎤</button><button class="ai-ib" id="aiSpk" title="نطق الرد" onclick="aiToggleSpeak()">🔇</button><input id="aiQ" placeholder="اكتب سؤالك…" autocomplete="off" enterkeyhint="send"><button class="btn" id="aiSendBtn" onclick="aiSend()">إرسال</button></div>`;
  document.body.appendChild(p);
  const q=document.getElementById('aiQ');
  if(q)q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();aiSend()}});
@@ -1139,7 +1144,34 @@ function aiRender(){
   +(window._ai.typing?'<div class="ai-m ai-a ai-t">بتكتب…</div>':'');
  b.scrollTop=b.scrollHeight;
 }
-function aiSay(t,w){window._ai.msgs.push({t:String(t||''),w:w||'a'});aiRender()}
+function aiSay(t,w){window._ai.msgs.push({t:String(t||''),w:w||'a'});aiRender();if((w||'a')!=='u'&&window._ai.speak)aiSpeak(t)}
+function aiSpeak(t){
+ try{
+  if(!('speechSynthesis' in window))return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(String(t||'').replace(/[#*_>]/g,''));
+  u.lang='ar-EG';u.rate=1;
+  speechSynthesis.speak(u);
+ }catch(e){}
+}
+function aiToggleSpeak(){
+ window._ai.speak=!window._ai.speak;
+ const b=document.getElementById('aiSpk');
+ if(b){b.textContent=window._ai.speak?'🔊':'🔇';b.classList.toggle('on',!!window._ai.speak)}
+ if(!window._ai.speak&&'speechSynthesis' in window){try{speechSynthesis.cancel()}catch(e){}}
+}
+function aiVoiceIn(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){aiSay('المايك مش متاح على المتصفح ده — اكتب سؤالك عادي.');return}
+ try{
+  const r=new SR();r.lang='ar-EG';r.interimResults=false;r.maxAlternatives=1;
+  const b=document.getElementById('aiMic');if(b)b.classList.add('on');
+  r.onresult=e=>{const t=(e.results&&e.results[0]&&e.results[0][0]&&e.results[0][0].transcript)||'';if(b)b.classList.remove('on');if(t){const el=document.getElementById('aiQ');if(el)el.value=t;aiSend()}};
+  r.onerror=e=>{if(b)b.classList.remove('on');aiSay(e&&e.error==='not-allowed'?'لازم تسمح للمتصفح بالمايك أول مرة.':'معلش مسمعتش — جرّب تاني أو اكتب.')};
+  r.onend=()=>{if(b)b.classList.remove('on')};
+  r.start();
+ }catch(e){aiSay('مش قادرة أفتح المايك — اكتب سؤالك عادي.')}
+}
 
 function aiChips(){
  const c=document.getElementById('aiChips');if(!c)return;
