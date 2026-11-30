@@ -95,10 +95,10 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
     <div><h1>BGC-HUB</h1><small>بوابة الشركة — نسخة تجريبية</small></div>
   </div>
   <div id="app"></div>
-  <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.4-stg · 30-11-2026</div>
+  <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.5-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.4-stg · 30-11-2026';
+const APP_VER='5.5-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1083,6 +1083,7 @@ document.addEventListener('input',e=>{if(e.target.id==='pin')window._pin=e.targe
    الاسم متغير من مكان واحد: AI_NAME (إنجليزي) و AI_NAME_AR (عربي).
    كل الردود من بيانات الشخص نفسه بس، والمفتاح بيتخزن على السيرفر. */
 const AI_NAME='Merna', AI_NAME_AR='ميرنا';
+const AI_FAIL='مش فاهمة السؤال ده لسه — جرّب تسألني عن حالة طلبك، أو دوس على أحد الأزرار تحت.';
 window._ai={msgs:[],data:null,hasKey:null,busy:false,typing:false};
 
 function aiCss(){
@@ -1094,8 +1095,8 @@ function aiCss(){
  #aiFab::after{content:'';position:absolute;inset:2px;border-radius:50%;background:#fff;z-index:1}
  #aiFab span{position:relative;z-index:2;font-size:9.5px;font-weight:800;letter-spacing:-.3px;color:#141414;line-height:1}
  @keyframes aiSpin{to{transform:rotate(360deg)}}
- #aiPanel{position:fixed;inset:0;z-index:9500;background:#f5f5f5;display:none;flex-direction:column;max-width:520px;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.35)}
- #aiHead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--accent);color:#fff;padding-top:calc(46px + env(safe-area-inset-top))}
+ #aiPanel{position:fixed;inset:0;z-index:10000;background:#f5f5f5;display:none;flex-direction:column;max-width:520px;margin:0 auto;box-shadow:0 0 40px rgba(0,0,0,.35)}
+ #aiHead{display:flex;align-items:center;gap:10px;padding:12px 14px;background:var(--accent);color:#fff;padding-top:calc(12px + env(safe-area-inset-top))}
  #aiHead .nm{font-size:16px;font-weight:800;line-height:1.2}
  #aiHead .sub{font-size:11px;opacity:.9}
  #aiHead button{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;padding:4px 6px}
@@ -1201,7 +1202,7 @@ async function aiLoad(){
   if(ME.role==='aa'){const q=await sb.rpc('aa_queue',{p_code:ME.code,p_pin:window._pin});window._ai.data.queue=((q&&q.data&&q.data.queue)||[])}
   if(ME.role==='fa'){const q=await sb.rpc('fa_queue',{p_code:ME.code,p_pin:window._pin});window._ai.data.queue=((q&&q.data&&q.data.queue)||[])}
  }catch(e){window._ai.data=window._ai.data||{}}
- try{const k=await sb.rpc('ai_key_status',{p_code:ME.code,p_pin:window._pin});if(k&&k.data)window._ai.hasKey=!!k.data.has_key}catch(e){}
+ try{const k=await sb.rpc('ai_key_status',{p_code:ME.code,p_token:window._pin});if(k&&k.data)window._ai.hasKey=!!k.data.has_key}catch(e){}
 }
 
 /* ردود فورية من بيانات الشخص نفسه (بدون موديل) */
@@ -1267,13 +1268,13 @@ async function aiSend(){
  const loc=aiLocal(q);
  if(loc){setTimeout(()=>aiSay(loc),200);return}
  window._ai.busy=true;
- try{await aiRemote(q)}catch(e){aiSay('معلش، حصلت مشكلة. جرّب تاني.')}
+ try{await aiRemote(q)}catch(e){console.error('[assistant]',e);aiSay(AI_FAIL)}
  window._ai.busy=false;
 }
 
 async function aiRemote(q){
- const r=await sb.rpc('ai_ask',{p_code:ME.code,p_pin:window._pin,p_q:q});
- if(r&&r.error){aiSay('معلش: '+errAr(r.error.message));return}
+ const r=await sb.rpc('ai_ask',{p_code:ME.code,p_token:window._pin,p_q:q});
+ if(r&&r.error){console.error('[assistant] ai_ask',r.error);aiSay(AI_FAIL);return}
  const d=(r&&r.data)||{};
  if(d.status==='no_key'){
   aiSay('لسه مش متفعّلة بالكامل (محتاجة مفتاح الموديل من ⚙️ فوق). بس أقدر أجاوبك عن حالة طلباتك وإيه الناقص فيها — اسألني كده.');
@@ -1285,8 +1286,8 @@ async function aiRemote(q){
  const poll=async()=>{
   n++;
   let rr;
-  try{rr=await sb.rpc('ai_reply',{p_code:ME.code,p_pin:window._pin,p_id:d.id})}catch(e){rr={error:{message:String(e&&e.message||e)}}}
-  if(rr&&rr.error){window._ai.typing=false;aiRender();aiSay('معلش: '+errAr(rr.error.message));return}
+  try{rr=await sb.rpc('ai_reply',{p_code:ME.code,p_token:window._pin,p_id:d.id})}catch(e){rr={error:{message:String(e&&e.message||e)}}}
+  if(rr&&rr.error){console.error('[assistant] ai_reply',rr.error);window._ai.typing=false;aiRender();aiSay(AI_FAIL);return}
   const v=(rr&&rr.data)||{};
   if(v.status==='waiting'&&n<18){setTimeout(poll,1300);return}
   window._ai.typing=false;
@@ -1305,8 +1306,8 @@ function aiSetup(){
 async function aiSaveKey(){
  const el=document.getElementById('aiKey');if(!el)return;
  const v=(el.value||'').trim();if(!v)return;el.value='';
- const r=await sb.rpc('ai_set_key',{p_code:ME.code,p_pin:window._pin,p_key:v});
- if(r&&r.error){aiSay('معلش: '+errAr(r.error.message));return}
+ const r=await sb.rpc('ai_set_key',{p_code:ME.code,p_token:window._pin,p_key:v});
+ if(r&&r.error){console.error('[assistant] ai_ask',r.error);aiSay(AI_FAIL);return}
  window._ai.hasKey=true;
  aiSay('تم حفظ المفتاح. اسألني أي حاجة.');
 }
