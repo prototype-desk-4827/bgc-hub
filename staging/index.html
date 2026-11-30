@@ -98,7 +98,7 @@ input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:tex
   <div id="verlbl" style="text-align:center;color:#8a8a8a;font-size:11px;margin:14px 0 24px">BGC-HUB · نسخة تجريبية للأمان 5.6-stg · 30-11-2026</div>
 </div>
 <script>
-const APP_VER='5.6-stg · 30-11-2026';
+const APP_VER='5.7-stg · 30-11-2026';
 const SB_URL='https://caavuoxlnoqlqsabkqbd.supabase.co';
 const SB_KEY='sb_publishable_dI3cQZjgS2AN321tgGPy6A_G-1dU7v3';
 const sb0=supabase.createClient(SB_URL,SB_KEY,{db:{schema:'stg'}});
@@ -1299,17 +1299,46 @@ async function aiRemote(q){
 
 function aiSetup(){
  const b=document.getElementById('aiBody');if(!b)return;
- const d=document.createElement('div');d.className='ai-set';
- d.innerHTML=`<b>إعداد المساعد</b><div class="mut" style="margin-top:4px">الصق مفتاح Google AI Studio هنا مرة واحدة. المفتاح بيتخزن على السيرفر ومحدش يقدر يقراه من المتصفح.</div><input id="aiKey" type="password" autocomplete="off" placeholder="AIza..."><button class="btn sm" onclick="aiSaveKey()">حفظ المفتاح</button>`;
+ if(document.getElementById('aiSetCard'))return;
+ const d=document.createElement('div');d.className='ai-set';d.id='aiSetCard';
+ d.innerHTML=`<b>إعداد المساعد</b><div class="mut" style="margin-top:4px">الصق مفتاح Google AI Studio هنا مرة واحدة (بيبدأ بـ AIza). المفتاح بيتخزن على السيرفر ومحدش يقدر يقراه من المتصفح.</div><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." dir="ltr"><button class="btn sm" id="aiKeyBtn" onclick="aiSaveKey()">حفظ المفتاح</button><div id="aiKeyMsg" class="mut" style="margin-top:6px"></div><div class="mut" style="margin-top:4px;font-size:12px">لو الزرار مش بيحفظ خالص: <a href="javascript:aiFresh()" style="color:#b45309">اضغط هنا لتحديث الصفحة</a> وبعدها كرر الخطوة.</div>`;
  b.appendChild(d);b.scrollTop=b.scrollHeight;
 }
+function aiFresh(){
+ try{caches&&caches.keys&&caches.keys().then(k=>Promise.all(k.map(x=>caches.delete(x))))}catch(e){}
+ try{navigator.serviceWorker&&navigator.serviceWorker.getRegistrations&&navigator.serviceWorker.getRegistrations().then(rs=>Promise.all(rs.map(r=>r.unregister())))}catch(e){}
+ setTimeout(()=>{location.reload()},350);
+}
 async function aiSaveKey(){
- const el=document.getElementById('aiKey');if(!el)return;
- const v=(el.value||'').trim();if(!v)return;el.value='';
- const r=await sb.rpc('ai_set_key',{p_code:ME.code,p_token:window._pin,p_key:v});
- if(r&&r.error){console.error('[assistant] ai_ask',r.error);aiSay(AI_FAIL);return}
+ const el=document.getElementById('aiKey'),btn=document.getElementById('aiKeyBtn'),msg=document.getElementById('aiKeyMsg');
+ const say=(t,ok)=>{if(msg){msg.textContent=t;msg.style.color=ok?'#1a7f37':'#b42318'}};
+ if(!el)return;
+ const v=(el.value||'').trim();
+ if(!v){say('الصق المفتاح الأول في الخانة اللي فوق.');try{el.focus()}catch(e){};return}
+ if(!/^AIza[0-9A-Za-z_\-]{20,}$/.test(v)){say('شكل المفتاح مش مظبوط — لازم يبدأ بـ AIza وطوله حوالي 39 حرف. انسخه كله من AI Studio وجرب تاني.');try{el.select()}catch(e){};return}
+ if(btn){btn.disabled=true;btn.textContent='بيتحفظ…'}
+ say('بيتحفظ…',true);
+ let r=null,thrown=null;
+ try{r=await sb.rpc('ai_set_key',{p_code:ME.code,p_token:window._pin,p_key:v})}catch(e){thrown=e}
+ if(btn){btn.disabled=false;btn.textContent='حفظ المفتاح'}
+ if(thrown||(r&&r.error)){
+  const m=String((thrown&&thrown.message)||(r&&r.error&&r.error.message)||'');
+  console.error('[assistant] ai_set_key',thrown||(r&&r.error));
+  if(/function|not found|schema|could not find/i.test(m)){say('الصفحة اللي عندك قديمة مش فيها الكود الجديد. اضغط "اضغط هنا لتحديث الصفحة" تحت وكرر الخطوة.');return}
+  if(/session|جلسة|token/i.test(m)){say('الجلسة خلصت. اقفل التطبيق وافتحه وسجّل الدخول تاني وكرر الخطوة.');return}
+  say('مقدرتش أحفظ المفتاح دلوقتي — جرّب تاني بعد ثانيتين. لو كرر، قولّي.');
+  return
+ }
+ el.value='';el.disabled=true;
+ if(btn){btn.textContent='اتحفظ ✓';btn.disabled=true;btn.style.background='#1a7f37';btn.style.color='#fff'}
  window._ai.hasKey=true;
- aiSay('تم حفظ المفتاح. اسألني أي حاجة.');
+ say('اتحفظ المفتاح ✓ — المساعد جاهز. اقفل الإعدادات واسأله أي حاجة.',true);
+ aiSay('تم حفظ المفتاح ✓ اسألني أي حاجة عن طلباتك.');
+ try{
+  const ks=await sb.rpc('ai_key_status',{p_code:ME.code,p_token:window._pin});
+  const d=ks&&ks.data;
+  if(d&&d.has_key===false)say('السيرفر لسه مش شايف المفتاح — اضغط تحديث الصفحة وجرب تحفظه تاني.',false);
+ }catch(e){console.error('[assistant] ai_key_status',e)}
 }
 
 </script>
